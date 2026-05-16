@@ -1,0 +1,290 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Edutube</title>
+    <style>
+        body {
+            margin: 0;
+            padding: 0;
+            font-family: "Segoe UI", Tahoma, Geneva, Verdana, sans-serif;
+            background-color: #eef2f7;
+            color: #333;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            min-height: 100vh;
+        }
+        .container {
+            width: 90%;
+            max-width: 900px;
+            margin-top: 40px;
+            background: #ffffff;
+            padding: 30px;
+            border-radius: 16px;
+            box-shadow: 0 10px 25px rgba(0,0,0,0.05);
+        }
+        header {
+            border-bottom: 3px solid #4a90e2;
+            margin-bottom: 25px;
+        }
+        h1 {
+            color: #4a90e2;
+            font-size: 24px;
+            margin-bottom: 10px;
+            margin-top: 0;
+        }
+        .search-box {
+            display: flex;
+            gap: 10px;
+            margin-bottom: 20px;
+        }
+        input {
+            flex: 1;
+            padding: 12px 15px;
+            border: 2px solid #ddd;
+            border-radius: 8px;
+            font-size: 16px;
+            outline: none;
+            transition: border-color 0.3s;
+        }
+        input:focus {
+            border-color: #4a90e2;
+        }
+        button {
+            padding: 12px 25px;
+            background-color: #4a90e2;
+            color: white;
+            border: none;
+            border-radius: 8px;
+            cursor: pointer;
+            font-weight: bold;
+            font-size: 16px;
+            transition: 0.2s;
+        }
+        button:hover {
+            background-color: #357abd;
+        }
+        
+        .video-title {
+            display: none; 
+            font-size: 18px;
+            font-weight: bold;
+            color: #333;
+            margin-bottom: 15px;
+            padding-left: 10px;
+            border-left: 4px solid #4a90e2;
+            line-height: 1.4;
+        }
+
+        .video-container {
+            display: none; 
+            position: relative;
+            padding-bottom: 56.25%; /* 16:9 Aspect Ratio */
+            height: 0;
+            background: #000;
+            border-radius: 12px;
+            overflow: hidden;
+            box-shadow: 0 4px 12px rgba(0,0,0,0.2);
+        }
+        .video-container iframe {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            border: none;
+        }
+
+        .history-section {
+            margin-top: 30px;
+            padding-top: 20px;
+            border-top: 1px solid #eee;
+        }
+        .history-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 15px;
+        }
+        .history-header h3 {
+            margin: 0;
+            font-size: 16px;
+            color: #555;
+        }
+        .clear-btn {
+            background-color: #ff4757;
+            padding: 6px 12px;
+            font-size: 12px;
+        }
+        .clear-btn:hover {
+            background-color: #ff6b81;
+        }
+        ul.history-list {
+            list-style: none;
+            padding: 0;
+            margin: 0;
+            max-height: 200px;
+            overflow-y: auto;
+        }
+        ul.history-list li {
+            padding: 10px;
+            border-bottom: 1px solid #f0f0f0;
+            cursor: pointer;
+            color: #4a90e2;
+            font-size: 14px;
+            transition: background 0.2s;
+            white-space: nowrap;
+            overflow: hidden;
+            text-overflow: ellipsis;
+        }
+        ul.history-list li:hover {
+            background-color: #f8f9fa;
+        }
+
+        footer {
+            margin-top: 30px;
+            font-size: 11px;
+            color: #999;
+            text-align: center;
+        }
+    </style>
+</head>
+<body>
+
+<div class="container">
+    <header>
+        <h1>Edutube</h1>
+    </header>
+
+    <div class="search-box">
+        <input type="text" id="videoInput" placeholder="動画URLまたはIDを入力">
+        <button onclick="handlePlayClick()">再生</button>
+    </div>
+
+    <div id="videoTitleDisplay" class="video-title"></div>
+
+    <div class="video-container" id="playerArea"></div>
+
+    <div class="history-section">
+        <div class="history-header">
+            <h3>視聴履歴</h3>
+            <button class="clear-btn" onclick="clearHistory()">履歴をクリア</button>
+        </div>
+        <ul class="history-list" id="historyList">
+            </ul>
+    </div>
+
+    <footer>
+        このウェブサイトはyoutubeの教育的な動画をyoutubenocookieを埋め込み安全に見ることができるサイトです。
+    </footer>
+</div>
+
+<script>
+    const HISTORY_KEY = 'edutube_history_data';
+
+    window.onload = function() {
+        renderHistory();
+    };
+
+    function saveHistory(id, title) {
+        let history = JSON.parse(localStorage.getItem(HISTORY_KEY)) || [];
+        history = history.filter(item => item.id !== id);
+        history.unshift({ id: id, title: title });
+        if (history.length > 20) history.pop();
+        
+        localStorage.setItem(HISTORY_KEY, JSON.stringify(history));
+        renderHistory();
+    }
+
+    function renderHistory() {
+        const history = JSON.parse(localStorage.getItem(HISTORY_KEY)) || [];
+        const list = document.getElementById('historyList');
+        list.innerHTML = '';
+
+        if (history.length === 0) {
+            list.innerHTML = '<li style="color:#999; cursor:default;">履歴はありません</li>';
+            return;
+        }
+
+        history.forEach(item => {
+            const li = document.createElement('li');
+            li.textContent = item.title || item.id;
+            li.onclick = () => playVideo(item.id, item.title, false);
+            list.appendChild(li);
+        });
+    }
+
+    function clearHistory() {
+        if (confirm("履歴をすべて削除しますか？")) {
+            localStorage.removeItem(HISTORY_KEY);
+            renderHistory();
+        }
+    }
+
+    document.getElementById('videoInput').addEventListener('keypress', function (e) {
+        if (e.key === 'Enter') handlePlayClick();
+    });
+
+    async function handlePlayClick() {
+        const val = document.getElementById('videoInput').value.trim();
+        let id = "";
+        
+        const regExp = /^.*(youtu.be\/|v\/|u\/\w\/|embed\/|watch\?v=|\&v=)([^#\&\?]*).*/;
+        const match = val.match(regExp);
+        
+        if (match && match[2].length == 11) {
+            id = match[2];
+        } else if (val.length == 11) {
+            id = val;
+        }
+
+        if (id) {
+            playVideo(id, null, true);
+        } else {
+            alert("有効な動画IDまたはURLを入力してください");
+        }
+    }
+
+    async function playVideo(id, knownTitle, isNewPlay) {
+        const titleDisplay = document.getElementById('videoTitleDisplay');
+        const container = document.getElementById('playerArea');
+        
+        // 再生ボタンが押されたら、タイトルとプレイヤーを表示状態にする
+        titleDisplay.style.display = 'block';
+        container.style.display = 'block';
+        
+        let finalTitle = knownTitle;
+
+        if (!finalTitle) {
+            titleDisplay.innerText = "タイトルを取得中...";
+            try {
+                const res = await fetch(`https://www.youtube.com/oembed?url=https://www.youtube.com/watch?v=${id}&format=json`);
+                const data = await res.json();
+                finalTitle = data.title;
+            } catch (e) {
+                finalTitle = "Video ID: " + id;
+            }
+        }
+        
+        titleDisplay.innerText = finalTitle;
+
+        if (isNewPlay) {
+            saveHistory(id, finalTitle);
+        }
+
+        const d = "youtube" + "-" + "nocookie.com";
+        container.innerHTML = `
+            <iframe 
+                src="https://www.${d}/embed/${id}?rel=0&modestbranding=1&iv_load_policy=3&autoplay=1" 
+                allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture" 
+                allowfullscreen>
+            </iframe>`;
+            
+        document.getElementById('videoInput').value = '';
+    }
+</script>
+
+</body>
+</html>
